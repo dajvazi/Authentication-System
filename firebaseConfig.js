@@ -1,18 +1,14 @@
 import { initializeApp } from "firebase/app";
-import { getAuth, GoogleAuthProvider } from "firebase/auth";
+import { getAuth } from "firebase/auth";
 
 const firebaseConfig = {
-  apiKey: "AIzaSyCEulsxC_Ac0m91zzv89iHhHHM_Tp_mPpY",
-  authDomain: "autentification-d77ae.firebaseapp.com",
-  projectId: "autentification-d77ae",
-  storageBucket: "autentification-d77ae.firebasestorage.app",
-  messagingSenderId: "992079990198",
-  appId: "1:992079990198:web:0f375a02e5265e6ec64517",
-  measurementId: "G-TWKXDYVK74"
+  apiKey: "AIzaSyCcXJQgDByCwBAtBq-ow-qJ48Lu762z_3U",
+  authDomain: "authapp-56fd6.firebaseapp.com",
+  projectId: "authapp-56fd6",
+  storageBucket: "authapp-56fd6.appspot.com",
+  messagingSenderId: "650352489099",
+  appId: "1:650352489099:ios:0c2f00376588c132191a8e",
 };
 
 const app = initializeApp(firebaseConfig);
-const auth = getAuth(app);
-const googleProvider = new GoogleAuthProvider();
-
-export { auth, googleProvider };
+export const auth = getAuth(app);

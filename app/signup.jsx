@@ -1,44 +1,92 @@
 import React, { useEffect, useState } from "react";
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, KeyboardAvoidingView, Platform, Alert, Image } from "react-native";
+import { View, Text, TextInput, TouchableOpacity, StyleSheet } from "react-native";
+import * as WebBrowser from "expo-web-browser";
+import * as AuthSession from "expo-auth-session";
+import { auth } from "../firebaseConfig";
+import { createUserWithEmailAndPassword, GithubAuthProvider, signInWithCredential } from "firebase/auth";
 
-export default function SignupScreen() {
+import { useRouter } from "expo-router";
+
+WebBrowser.maybeCompleteAuthSession();
+
+const CLIENT_ID = "Ov23liMjIVMX9vNzwjAh";
+const CLIENT_SECRET = "9c55bc325f39c43ced4ad1bed7f4d7e029d74069";
+const REDIRECT_URI = AuthSession.makeRedirectUri({ useProxy: true });
+
+const DISCOVERY = {
+  authorizationEndpoint: "https://github.com/login/oauth/authorize",
+  tokenEndpoint: "https://github.com/login/oauth/access_token",
+};
+
+export default function Register() {
   const router = useRouter();
-  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [msg, setMsg] = useState("");
+
+  const [request, response, promptAsync] = AuthSession.useAuthRequest(
+    {
+      clientId: CLIENT_ID,
+      scopes: ["read:user", "user:email"],
+      redirectUri: REDIRECT_URI,
+    },
+    DISCOVERY
+  );
+
+  useEffect(() => {
+    if (response?.type === "success") {
+      const { code } = response.params;
+
+      (async () => {
+        try {
+          const tokenResponse = await fetch("https://github.com/login/oauth/access_token", {
+            method: "POST",
+            headers: { Accept: "application/json", "Content-Type": "application/json" },
+            body: JSON.stringify({ client_id: CLIENT_ID, client_secret: CLIENT_SECRET, code }),
+          });
+
+          const data = await tokenResponse.json();
+
+          if (data.access_token) {
+            const credential = GithubAuthProvider.credential(data.access_token);
+            await signInWithCredential(auth, credential);
+            router.replace("/");
+          } else {
+            throw new Error("Failed to get access token from GitHub");
+          }
+        } catch (error) {
+          setMsg(error.message);
+        }
+      })();
+    }
+  }, [response]);
+
+  const handleRegister = async () => {
+    try {
+      await createUserWithEmailAndPassword(auth, email, password);
+      router.replace("/");
+    } catch (e) {
+      setMsg(e.message);
+    }
+  };
 
   return (
-    <View style={styles.card}>
-      <Text style={styles.title}>Create Account</Text>
-      <Text style={styles.subtitle}>Sign up to get started</Text>
+    <View style={styles.container}>
+      <Text style={styles.title}>Join Us ✨</Text>
+      <Text style={styles.subtitle}>Create your free account</Text>
 
-      <TextInput
-        style={styles.input}
-        placeholder="Full Name"
-        value={name}
-        onChangeText={setName}
-      />
+      <TextInput placeholder="Email" style={styles.input} onChangeText={setEmail} />
+      <TextInput placeholder="Password" style={styles.input} secureTextEntry onChangeText={setPassword} />
 
-      <TextInput
-        style={styles.input}
-        placeholder="Email"
-        value={email}
-        onChangeText={setEmail}
-        keyboardType="email-address"
-        autoCapitalize="none"
-      />
-
-      <TextInput
-        style={styles.input}
-        placeholder="Password"
-        value={password}
-        onChangeText={setPassword}
-        secureTextEntry
-      />
-
-      <TouchableOpacity style={styles.button} onPress={() => Alert.alert("Account created!")}>
-        <Text style={styles.buttonText}>Sign Up</Text>
+      <TouchableOpacity style={styles.primaryBtn} onPress={handleRegister}>
+        <Text style={styles.primaryText}>Sign Up</Text>
       </TouchableOpacity>
+
+      <TouchableOpacity style={styles.githubBtn} onPress={() => promptAsync()}>
+        <Text style={styles.githubText}>🐱 Sign up with GitHub</Text>
+      </TouchableOpacity>
+
+      {msg ? <Text style={styles.error}>{msg}</Text> : null}
 
       <TouchableOpacity onPress={() => router.push("/login")}>
         <Text style={styles.link}>Already have an account? Login</Text>
@@ -48,68 +96,14 @@ export default function SignupScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex:1,
-    justifyContent:"center",
-    alignItems:"center",
-    backgroundColor:"#f2f6fc",
-    padding:20 
-  },
-  card: {
-    width:"100%", 
-    backgroundColor:"#fff", 
-    borderRadius:25, 
-    padding:35, 
-    shadowColor:"#000", 
-    shadowOffset:{ width:0, height:12 }, 
-    shadowOpacity:0.12, 
-    shadowRadius:20, 
-    elevation:12
-  },
-  title: {
-    fontSize: 30,
-    fontWeight: "700",
-    color: "#1e1e1e",
-    marginBottom: 8,
-    textAlign: "center",
-  },
-  subtitle: {
-    fontSize: 16,
-    color: "#6b6b6b",
-    marginBottom: 25,
-    textAlign: "center",
-  },
-  input: {
-    height: 55,
-    borderColor: "#e0e0e0",
-    borderWidth: 1,
-    borderRadius: 14,
-    paddingHorizontal: 18,
-    marginBottom: 18,
-    backgroundColor: "#fafafa",
-  },
-  button: {
-    height: 55,
-    borderRadius: 14,
-    backgroundColor: "#4e9efc",
-    justifyContent: "center",
-    alignItems: "center",
-    marginBottom: 15,
-    shadowColor: "#4e9efc",
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.25,
-    shadowRadius: 15,
-    elevation: 6, 
-  },
-  buttonText: {
-    color: "#fff",
-    fontSize: 18,
-    fontWeight: "600",
-  },
-  link: {
-    textAlign: "center",
-    color: "#4e9efc",
-    fontWeight: "600",
-    fontSize: 14,
-  },
+  container: { flex: 1, padding: 25, justifyContent: "center", backgroundColor: "#f3f4f6" },
+  title: { fontSize: 28, fontWeight: "700", textAlign: "center", marginBottom: 5 },
+  subtitle: { textAlign: "center", color: "#555", marginBottom: 20 },
+  input: { backgroundColor: "#fff", borderRadius: 12, padding: 12, marginVertical: 8, borderWidth: 1, borderColor: "#ddd" },
+  primaryBtn: { backgroundColor: "#10B981", padding: 14, borderRadius: 12, marginTop: 10 },
+  primaryText: { color: "#fff", fontWeight: "600", textAlign: "center" },
+  githubBtn: { flexDirection: "row", justifyContent: "center", alignItems: "center", borderWidth: 1, borderColor: "#333", borderRadius: 12, padding: 14, marginTop: 15, backgroundColor: "#fff" },
+  githubText: { fontWeight: "600", color: "#333" },
+  link: { textAlign: "center", color: "#2563EB", marginTop: 25 },
+  error: { color: "red", textAlign: "center", marginTop: 10 },
 });
